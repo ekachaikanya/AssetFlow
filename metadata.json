@@ -1,0 +1,8 @@
+{
+  "name": "AssetFlow",
+  "description": "Premium IT Asset & Inventory Management Suite featuring location tracking, hardware lifecycle details, licenses, check-outs, import/export capabilities, and interactive status analytics dashboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

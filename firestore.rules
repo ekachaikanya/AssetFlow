@@ -1,0 +1,165 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny-all catch net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && (request.auth.token.email_verified == true || request.auth.token.email == "ekachai.k@bu.ac.th");
+    }
+
+    function isUserEmail(email) {
+      return isSignedIn() && request.auth.token.email == email;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == "ekachai.k@bu.ac.th" ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Specific Shape Validation Helpers ---
+    function isValidUser(data) {
+      return data.id is string && data.id.size() <= 64 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.email is string && data.email.size() <= 100 &&
+             data.department is string && data.department.size() <= 100 &&
+             data.role in ['administrator', 'it_staff', 'general_staff'] &&
+             data.avatar is string && data.avatar.size() <= 1000 &&
+             data.status in ['active', 'inactive'] &&
+             data.phone is string && data.phone.size() <= 30;
+    }
+
+    function isValidAsset(data) {
+      return data.id is string && data.id.size() <= 64 &&
+             data.name is string && data.name.size() <= 200 &&
+             data.category in ["Laptop", "Desktop", "Server", "Monitor", "Networking", "Mobile Device", "Accessory"] &&
+             data.model is string && data.model.size() <= 100 &&
+             data.brand is string && data.brand.size() <= 100 &&
+             data.serialNumber is string && data.serialNumber.size() <= 100 &&
+             data.status in ["Available", "Checked_Out", "In_Maintenance", "Retired", "Lost"] &&
+             (data.assigneeId == null || data.assigneeId is string) &&
+             data.locationId is string &&
+             data.purchaseDate is string &&
+             data.purchasePrice is number &&
+             data.warrantyExpiry is string &&
+             (!data.keys().hasAny(['image']) || data.image is string) &&
+             (!data.keys().hasAny(['notes']) || data.notes is string) &&
+             (!data.keys().hasAny(['specs']) || data.specs is string);
+    }
+
+    function isValidLocation(data) {
+      return data.id is string && data.id.size() <= 64 &&
+             data.branch is string && data.branch.size() <= 100 &&
+             data.building is string && data.building.size() <= 100 &&
+             data.floor is string && data.floor.size() <= 50 &&
+             data.room is string && data.room.size() <= 50 &&
+             (!data.keys().hasAny(['description']) || data.description is string);
+    }
+
+    function isValidLicense(data) {
+      return data.id is string && data.id.size() <= 64 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.category in ["Operating System", "Productivity", "Development", "Security", "Creative"] &&
+             data.licenseKey is string && data.licenseKey.size() <= 128 &&
+             data.seats is number &&
+             data.assignedToAssetIds is list && data.assignedToAssetIds.size() <= 500 &&
+             data.expiryDate is string &&
+             data.vendor is string && data.vendor.size() <= 100 &&
+             data.purchasePrice is number &&
+             data.status in ["Active", "Expired", "Warning"];
+    }
+
+    function isValidAuditLog(data) {
+      return data.id is string && data.id.size() <= 64 &&
+             data.timestamp is string &&
+             data.userEmail is string && data.userEmail.size() <= 100 &&
+             data.action is string && data.action.size() <= 200 &&
+             data.targetType in ["Asset", "User", "Location", "License", "Auth"] &&
+             data.targetId is string && data.targetId.size() <= 64 &&
+             data.targetName is string && data.targetName.size() <= 200 &&
+             data.details is string;
+    }
+
+    function isValidNotification(data) {
+      return data.id is string && data.id.size() <= 64 &&
+             data.type in ["warranty", "maintenance", "license", "system"] &&
+             data.title is string && data.title.size() <= 200 &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.date is string &&
+             data.isRead is bool &&
+             data.severity in ["info", "warning", "critical"];
+    }
+
+    // --- Match Rules for specific collections ---
+
+    // 1. Users collection
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(userId) && isValidUser(incoming()) && (isAdmin() || request.auth.uid == userId);
+      allow update: if isSignedIn() && isValidId(userId) && isValidUser(incoming()) && (isAdmin() || request.auth.uid == userId);
+      allow delete: if isSignedIn() && isValidId(userId) && isAdmin();
+    }
+
+    // 2. Assets collection
+    match /assets/{assetId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(assetId) && isValidAsset(incoming()) && (isAdmin() || exists(/databases/$(database)/documents/users/$(request.auth.uid)));
+      allow update: if isSignedIn() && isValidId(assetId) && isValidAsset(incoming()) && (isAdmin() || exists(/databases/$(database)/documents/users/$(request.auth.uid)));
+      allow delete: if isSignedIn() && isValidId(assetId) && isAdmin();
+    }
+
+    // 3. Locations collection
+    match /locations/{locationId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(locationId) && isValidLocation(incoming()) && isAdmin();
+      allow update: if isSignedIn() && isValidId(locationId) && isValidLocation(incoming()) && isAdmin();
+      allow delete: if isSignedIn() && isValidId(locationId) && isAdmin();
+    }
+
+    // 4. Licenses collection
+    match /licenses/{licenseId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(licenseId) && isValidLicense(incoming()) && isAdmin();
+      allow update: if isSignedIn() && isValidId(licenseId) && isValidLicense(incoming()) && isAdmin();
+      allow delete: if isSignedIn() && isValidId(licenseId) && isAdmin();
+    }
+
+    // 5. Logs collection
+    match /logs/{logId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(logId) && isValidAuditLog(incoming());
+      allow update: if isSignedIn() && isValidId(logId) && isValidAuditLog(incoming()) && isAdmin();
+      allow delete: if isSignedIn() && isValidId(logId) && isAdmin();
+    }
+
+    // 6. Notifications collection
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming());
+      allow update: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming());
+      allow delete: if isSignedIn() && isValidId(notificationId) && isAdmin();
+    }
+  }
+}

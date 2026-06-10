@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "App users mapped from application roles",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier of the user" },
+        "name": { "type": "string", "description": "Full display name of the user" },
+        "email": { "type": "string", "description": "Valid registration email address" },
+        "department": { "type": "string", "description": "Assigned academic or corporate department" },
+        "role": { "type": "string", "enum": ["administrator", "it_staff", "general_staff"], "description": "Access privilege and responsibility tier" },
+        "avatar": { "type": "string", "description": "URL link to profile photo/avatar" },
+        "status": { "type": "string", "enum": ["active", "inactive"], "description": "Current active state of the user" },
+        "phone": { "type": "string", "description": "Contact phone number" }
+      },
+      "required": ["id", "name", "email", "role", "status"]
+    },
+    "Asset": {
+      "title": "Asset",
+      "description": "Managed hardware equipment and assets",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string", "enum": ["Laptop", "Desktop", "Server", "Monitor", "Networking", "Mobile Device", "Accessory"] },
+        "model": { "type": "string" },
+        "brand": { "type": "string" },
+        "serialNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["Available", "Checked_Out", "In_Maintenance", "Retired", "Lost"] },
+        "assigneeId": { "type": "string" },
+        "locationId": { "type": "string" },
+        "purchaseDate": { "type": "string", "format": "date" },
+        "purchasePrice": { "type": "number" },
+        "warrantyExpiry": { "type": "string", "format": "date" },
+        "image": { "type": "string" },
+        "notes": { "type": "string" },
+        "specs": { "type": "string" }
+      },
+      "required": ["id", "name", "category", "status", "locationId", "purchaseDate", "purchasePrice", "warrantyExpiry"]
+    },
+    "Location": {
+      "title": "Location",
+      "description": "Geographical location branches, buildings and rooms",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "branch": { "type": "string" },
+        "building": { "type": "string" },
+        "floor": { "type": "string" },
+        "room": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "required": ["id", "branch", "building", "floor", "room"]
+    },
+    "License": {
+      "title": "License",
+      "description": "Software license entries and seat allocations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string", "enum": ["Operating System", "Productivity", "Development", "Security", "Creative"] },
+        "licenseKey": { "type": "string" },
+        "seats": { "type": "number" },
+        "assignedToAssetIds": { "type": "array" },
+        "expiryDate": { "type": "string", "format": "date" },
+        "vendor": { "type": "string" },
+        "purchasePrice": { "type": "number" },
+        "status": { "type": "string", "enum": ["Active", "Expired", "Warning"] }
+      },
+      "required": ["id", "name", "category", "licenseKey", "seats", "assignedToAssetIds", "expiryDate", "vendor", "purchasePrice", "status"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "User operations and system audit trailing records",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "userEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["Asset", "User", "Location", "License", "Auth"] },
+        "targetId": { "type": "string" },
+        "targetName": { "type": "string" },
+        "details": { "type": "string" }
+      },
+      "required": ["id", "timestamp", "userEmail", "action", "targetType", "targetId", "targetName", "details"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "System notices, maintenance warnings, or warranty alerts",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["warranty", "maintenance", "license", "system"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "isRead": { "type": "boolean" },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] }
+      },
+      "required": ["id", "type", "title", "description", "date", "isRead", "severity"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles collection"
+    },
+    "/assets/{assetId}": {
+      "schema": "Asset",
+      "description": "Enterprise assets records collection"
+    },
+    "/locations/{locationId}": {
+      "schema": "Location",
+      "description": "Locations setup configuration collection"
+    },
+    "/licenses/{licenseId}": {
+      "schema": "License",
+      "description": "Software license registries collection"
+    },
+    "/logs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Transaction details and operation history trail"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "System alerts and unread status tracker collection"
+    }
+  }
+}
